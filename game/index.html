@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starfall Survey — chart twelve star systems</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #020617; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #e2e8f0; }
+  #stage { position: relative; width: min(1280px, 100vw); aspect-ratio: 16 / 9; margin: 0 auto; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .glass { background: rgba(2, 6, 23, 0.78); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 12px; backdrop-filter: blur(4px); }
+  #topbar { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 18px; align-items: center; padding: 10px 16px; }
+  .stat { display: flex; flex-direction: column; gap: 3px; min-width: 86px; }
+  .stat label { font-size: 11px; letter-spacing: 0.14em; color: #7dd3fc; font-weight: 700; }
+  .stat strong { font-size: 20px; line-height: 1; }
+  .bar { width: 150px; height: 10px; background: rgba(148, 163, 184, 0.25); border-radius: 6px; overflow: hidden; }
+  .bar > div { height: 100%; width: 100%; background: #22d3ee; transition: width 0.2s; }
+  #log-panel { position: absolute; top: 86px; right: 10px; width: 348px; padding: 12px 14px; }
+  #log-panel h2 { margin: 0 0 8px; font-size: 13px; letter-spacing: 0.16em; color: #7dd3fc; }
+  #log-list { margin: 0; padding: 0; list-style: none; font-size: 13.5px; line-height: 1.45; }
+  #log-list li { padding: 6px 0; border-top: 1px solid rgba(148, 163, 184, 0.18); }
+  #log-list strong { color: #facc15; }
+  #scan-card { position: absolute; left: 14px; bottom: 54px; width: 390px; padding: 12px 16px; display: none; }
+  #scan-name { font-size: 20px; font-weight: 800; color: #f0f9ff; }
+  #scan-type { font-size: 13px; color: #a5f3fc; margin: 2px 0 8px; }
+  #scan-bar-wrap { height: 12px; background: rgba(148, 163, 184, 0.25); border-radius: 7px; overflow: hidden; }
+  #scan-bar { height: 100%; width: 0%; background: #22d3ee; }
+  #scan-yield { font-size: 13px; margin-top: 7px; color: #e0f2fe; }
+  #depot-prompt { position: absolute; left: 50%; transform: translateX(-50%); bottom: 54px; padding: 10px 16px; font-size: 14px; display: none; color: #ccfbf1; }
+  #hint { position: absolute; left: 14px; bottom: 12px; font-size: 12.5px; color: #94a3b8; padding: 7px 10px; }
+  .overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(2, 6, 23, 0.55); }
+  .panel { max-width: 620px; padding: 30px 38px; text-align: center; }
+  .panel h1 { margin: 0 0 6px; font-size: 44px; letter-spacing: 0.06em; color: #f0f9ff; }
+  .panel h2 { margin: 0 0 14px; font-size: 15px; letter-spacing: 0.22em; color: #7dd3fc; font-weight: 700; }
+  .panel p { font-size: 15.5px; line-height: 1.55; color: #cbd5e1; }
+  .panel .controls { font-size: 13.5px; color: #94a3b8; line-height: 1.7; }
+  .panel .launch { margin-top: 16px; font-size: 17px; font-weight: 800; color: #22d3ee; }
+  #debrief-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 18px 0 6px; }
+  #debrief-stats div { background: rgba(14, 165, 233, 0.12); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 10px; padding: 10px; }
+  #debrief-stats span { display: block; font-size: 11px; letter-spacing: 0.12em; color: #7dd3fc; }
+  #debrief-stats strong { font-size: 24px; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1280" height="720" aria-label="Starfall Survey: pilot the survey ship KSV Meridian between star systems, scan planets and salvage sites"></canvas>
+  <div id="topbar" class="glass">
+    <div class="stat"><label>FUEL</label><div class="bar"><div id="fuel-bar"></div></div><strong id="fuel-value">100 / 100</strong></div>
+    <div class="stat"><label>HULL</label><div class="bar"><div id="hull-bar"></div></div><strong id="hull-value">100 / 100</strong></div>
+    <div class="stat"><label>SCIENCE</label><strong id="science-value">0</strong></div>
+    <div class="stat"><label>ALLOYS</label><strong id="alloys-value">0</strong></div>
+    <div class="stat"><label>MISSION</label><strong id="sol-value">Sol 1 / 40</strong></div>
+    <div class="stat"><label>SYSTEMS</label><strong id="systems-value">0 / 12 charted</strong></div>
+  </div>
+  <div id="log-panel" class="glass">
+    <h2>DISCOVERY LOG</h2>
+    <ul id="log-list"></ul>
+  </div>
+  <div id="scan-card" class="glass">
+    <div id="scan-name">Scanning</div>
+    <div id="scan-type"></div>
+    <div id="scan-bar-wrap"><div id="scan-bar"></div></div>
+    <div id="scan-yield"></div>
+  </div>
+  <div id="depot-prompt" class="glass"></div>
+  <div id="hint" class="glass">W thrust · A/D turn · S brake · hold mouse to steer · M star chart · F depot service</div>
+  <div id="title-screen" class="overlay">
+    <div class="panel glass">
+      <h1>STARFALL SURVEY</h1>
+      <h2>KSV MERIDIAN · DEEP-SPACE SURVEY</h2>
+      <p>Twelve uncharted star systems, one survey ship, forty sols. Fly between the stars, hold inside each planet's orbit ring to scan it, salvage what the dark has left behind, and mind your fuel — the far systems pay best, if you can get home.</p>
+      <p class="controls">W / ↑ thrust · A D / ← → turn · S / ↓ brake · hold mouse to steer and burn<br>M star chart · F refuel &amp; repair at a depot · scan every planet to chart its system</p>
+      <div class="launch">Press Enter or click to launch</div>
+    </div>
+  </div>
+  <div id="debrief-screen" class="overlay">
+    <div class="panel glass">
+      <h1>MISSION DEBRIEF</h1>
+      <h2>KSV MERIDIAN · SURVEY COMPLETE</h2>
+      <p id="debrief-verdict"></p>
+      <div id="debrief-stats"></div>
+      <div class="launch">Press Enter or click to fly a new survey</div>
+    </div>
+  </div>
+  <p id="status" role="status" aria-live="polite"></p>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
